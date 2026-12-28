@@ -25,7 +25,7 @@ export function Members({ board, uid, onClose }: { board: Board; uid: string; on
         <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setErr('คัดลอกไม่ได้ เลือกข้อความในช่องแล้วคัดลอกเอง') } }}>{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button></div>
         : <button type="button" className="btn" onClick={invite}>สร้างลิงก์เชิญ</button>}
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="actions"><button type="button" className="btn ghost" onClick={onClose}>ปิด</button></div>
+      <div className="actions"><button type="button" className="btn subtle" onClick={onClose}>ปิด</button></div>
       {out && <Confirm title={`เอา ${out.display_name} ออกไหม`} text="จะแก้ไขบอร์ดนี้ไม่ได้อีก แต่ยังดูผ่านลิงก์ได้" action="เอาออก" onNo={() => setOut(null)} onYes={async () => {
         const { error } = await sb.from('kb_members').delete().eq('board_id', board.id).eq('user_id', out.user_id)
         setOut(null); if (error) setErr(errText(error)); else load()

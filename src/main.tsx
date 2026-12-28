@@ -4,7 +4,8 @@ import type { Session } from '@supabase/supabase-js'
 import { sb } from './lib'
 import { Home, Invite, Login } from './Account'
 import { BoardPage } from './BoardPage'
-import './style.css'
+import './board.css'
+import './extra.css'
 
 const read = () => location.hash.replace(/^#\/?/, '').split('/')
 

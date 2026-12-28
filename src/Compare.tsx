@@ -6,7 +6,7 @@ const MODES: [Mode, string][] = [['slide', 'เลื่อนเทียบ'],
 const HINT: Record<Mode, string> = {
   slide: 'ลากบนภาพ หรือกดลูกศรซ้ายขวา เพื่อเลื่อนเส้นแบ่ง', side: 'ภาพก่อนแก้อยู่ซ้าย หลังแก้อยู่ขวา', flip: 'แตะภาพหรือกด Space เพื่อสลับก่อนกับหลัง',
 }
-export function Compare({ card, onClose }: { card: Card; onClose: () => void }) {
+export function Compare({ card, label, onClose }: { card: Card; label: string; onClose: () => void }) {
   const [mode, setMode] = useState<Mode>('slide'); const [pos, setPos] = useState(50); const [after, setAfter] = useState(true)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal() }, [])
@@ -21,8 +21,8 @@ export function Compare({ card, onClose }: { card: Card; onClose: () => void }) 
         if (mode === 'slide' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) setPos(p => Math.max(0, Math.min(100, p + (e.key === 'ArrowLeft' ? -5 : 5))))
         if (mode === 'flip' && e.key === ' ') { e.preventDefault(); setAfter(v => !v) }
       }}>
-      <div className="cmp-top"><h2>{card.title}</h2>
-        <div className="seg dark" role="group" aria-label="วิธีเทียบ">{MODES.map(([m, n]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{n}</button>)}</div>
+      <div className="cmp-top"><h3>{label}</h3>
+        <div className="seg" role="group" aria-label="วิธีเทียบ">{MODES.map(([m, n]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{n}</button>)}</div>
         <button type="button" className="cmp-x" aria-label="ปิด" onClick={onClose}>✕</button></div>
       <div className="cmp-stage">
         {mode === 'slide' && <div className="cmp-slide" onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={e => { if (e.buttons) move(e) }}>

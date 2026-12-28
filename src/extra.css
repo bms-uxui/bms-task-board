@@ -1,0 +1,25 @@
+/* Additions for the standalone app: sign-in, board list, dialogs. The board itself is styled by board.css. */
+select { font-family:inherit }
+h2,p,ul,figure,fieldset { margin:0; padding:0; border:0 } ul { list-style:none } a { color:inherit; text-decoration:none } small { font-size:12px; font-weight:500; color:var(--ink-3) }
+.btn { display:inline-flex; align-items:center; justify-content:center } a.btn { text-decoration:none } .btn.danger { color:#fff } :root[data-theme=dark] .btn.danger { color:#1D2125 }
+.crumbs a:hover { color:var(--blue); text-decoration:underline }
+.logo { min-width:0; overflow:hidden; text-overflow:ellipsis } .logo-mark { flex:none }
+.av.txt { display:inline-grid; place-items:center; background:var(--lz-blue-bg); color:var(--lz-blue); font-size:11px; font-weight:700; user-select:none } .av.txt.lg { font-size:13px }
+.loading { color:var(--ink-3); text-align:center; padding:32px 8px } .err { color:var(--danger); font-size:13px; font-weight:600 }
+.gate { min-height:100dvh; display:grid; place-items:center; padding:16px; background:var(--sunken) }
+.panel { background:var(--modal); border-radius:6px; box-shadow:var(--shadow); padding:24px; display:flex; flex-direction:column; gap:14px; width:min(420px,100%) } .home .panel { width:auto; box-shadow:none; background:var(--sunken) }
+.home { max-width:760px; margin:0 auto; padding:24px 16px; display:flex; flex-direction:column; gap:16px } .home header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:12px } .bar { display:flex; gap:8px }
+.boards { display:flex; flex-direction:column; gap:8px } .boards a { display:flex; flex-direction:column; gap:2px; background:var(--card); box-shadow:var(--shadow); border-radius:4px; padding:12px 16px } .boards a:hover { background:var(--hover) } .boards b { font-size:16px; font-weight:600 } .boards span { color:var(--ink-2); font-size:13px }
+.gate label,.sheet label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:var(--ink-3) }
+.gate input,.sheet input,.sheet textarea { font:inherit; font-size:16px; font-weight:500; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:3px; padding:7px 10px; width:100% } .gate input:focus,.sheet input:focus,.sheet textarea:focus { border-color:var(--blue); box-shadow:inset 0 0 0 1px var(--blue); outline:none } .sheet textarea { min-height:72px; resize:vertical }
+.sheet { border:0; padding:0; background:var(--modal); color:var(--ink); border-radius:6px; box-shadow:var(--shadow-lg); width:min(480px,calc(100vw - 32px)); max-height:90dvh } .sheet::backdrop { background:var(--blanket) } .sheet-in,.stack { display:flex; flex-direction:column; gap:12px } .sheet-in { padding:20px 24px 24px } .sheet h2 { font-size:18px; font-weight:600 }
+.actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap } legend { font-size:13px; font-weight:600; color:var(--ink-3); padding:0 0 4px } .line { display:flex; gap:6px; margin-bottom:8px } .line .mini { flex:none }
+.people li { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line) } .people span { display:flex; flex-direction:column }
+.gate .seg { background:var(--hover) } .gate .seg button { flex:1; color:var(--ink-2) } .gate .seg button[aria-pressed=true] { background:var(--bg); color:var(--blue); box-shadow:var(--shadow) }
+.toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:var(--bg); border-radius:4px; padding:10px 16px; z-index:40; max-width:calc(100vw - 32px) }
+.card { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none } .card.lift { cursor:grabbing; box-shadow:var(--shadow-lg); width:264px; transform:rotate(2deg) } button.kid,.kid { width:100% } .c-thumbs button { border:0; padding:0; background:none; cursor:pointer; min-width:0 }
+dialog.blanket,dialog.cmp,dialog.lightbox { margin:0; border:0; width:100vw; height:100dvh; max-width:none; max-height:none } dialog.blanket:not([open]),dialog.cmp:not([open]),dialog.lightbox:not([open]) { display:none } dialog.blanket { color:var(--ink) } dialog.blanket::backdrop { background:none } dialog.cmp { padding:0 }
+.slot .pic button { border:0; padding:0; background:none; width:100%; height:100%; cursor:zoom-in }
+.cmp-slide { cursor:ew-resize } .cmp-slide .over { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#0B1220 }
+.cmp-line { position:absolute; top:0; bottom:0; width:3px; background:#0055CC; transform:translateX(-50%); pointer-events:none } .cmp-line::after { content:"⟷"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#fff; color:#0055CC; font-style:normal; font-weight:700 } .cmp-tag.l { left:10px } .cmp-tag.r { right:10px }
+@media (max-width:720px) { .topnav { gap:6px } .topnav .btn { padding:0 10px } .fbtn,.btn,.search { height:40px } .drow select,.drow input,.d-note,.composer textarea,.cm textarea,.search input { font-size:16px } }

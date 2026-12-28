@@ -18,7 +18,7 @@ export function Confirm({ title, text, action, onYes, onNo }: { title: string; t
     <Dialog title={title} onClose={onNo}>
       <p className="hint">{text}</p>
       <div className="actions">
-        <button type="button" className="btn ghost" onClick={onNo}>ยกเลิก</button>
+        <button type="button" className="btn subtle" onClick={onNo}>ยกเลิก</button>
         <button type="button" className="btn danger" onClick={onYes}>{action}</button>
       </div>
     </Dialog>
