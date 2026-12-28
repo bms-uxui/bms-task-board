@@ -7,6 +7,7 @@ import { Detail, type Draft } from './Detail'
 import { Compare } from './Compare'
 import { Members } from './Members'
 import { BoardForm } from './Account'
+import { ImportCards } from './ImportCards'
 
 type Ctx = { board: Board; kids: Map<string, Card[]>; notes: Map<string, number>; unread: Set<string>; folded: Set<string>; canEdit: boolean; over: string | null; open: (id: string, tab?: 'comments') => void; fold: (id: string) => void; compare: (id: string) => void; zoom: (src: string) => void }
 
@@ -45,7 +46,7 @@ export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
   const [me, setMe] = useState<Pick<Member, 'role' | 'display_name'> | null>(null)
   const [group, setGroup] = useState<string | null>(null); const [area, setArea] = useState(''); const [q, setQ] = useState('')
   const [view, setView] = useState<{ id: string | null; tab: 'all' | 'comments'; preset: Partial<Draft> } | null>(null)
-  const [cmp, setCmp] = useState<string | null>(null); const [zoom, setZoom] = useState<string | null>(null); const [panel, setPanel] = useState<'members' | 'settings' | 'updates' | null>(null)
+  const [cmp, setCmp] = useState<string | null>(null); const [zoom, setZoom] = useState<string | null>(null); const [panel, setPanel] = useState<'members' | 'settings' | 'updates' | 'import' | null>(null)
   const [drag, setDrag] = useState<string | null>(null); const [over, setOver] = useState<string | null>(null); const [msg, setMsg] = useState('')
   const saving = useRef(new Map<string, number>()) // cards with a write in flight: live rows for them may be older than the screen
   const dragging = useRef(false), y = useRef(0), canEdit = me !== null, boardId = board?.id
@@ -191,6 +192,7 @@ export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
     {panel === 'updates' && <aside className="drawer" aria-label="การเปลี่ยนแปลงล่าสุด" onKeyDown={e => { if (e.key === 'Escape') setPanel(null) }}><div className="dr-head"><h2>การเปลี่ยนแปลงล่าสุด</h2><button type="button" className="btn link" onClick={() => { const now = Date.now(); setPrev(now); setSeen(v => ({ ...v, at: now, base: now })) }}>อ่านทั้งหมดแล้ว</button><button type="button" className="icon-btn" aria-label="ปิด" autoFocus onClick={() => setPanel(null)}><CloseIcon /></button></div>
       <div className="dr-list">{!activity.length && <p className="dr-empty">ยังไม่มีการเปลี่ยนแปลง เมื่อมีคนย้ายการ์ด แก้ไข หรือแสดงความคิดเห็น จะขึ้นที่นี่</p>}{[...activity].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 100).map(a => { const c = byId.get(a.card_id); return <button type="button" key={a.id} disabled={!c} className={a.by_user !== uid && Date.parse(a.at) > prev ? 'up new' : 'up'} onClick={() => openCard(a.card_id)}><Avatar name={a.by_name} lg /><span className="ub"><span><span className="who">{a.by_name || 'ไม่ทราบชื่อ'}</span> <Verb a={a} board={board} cards={cards} /></span><span className="ucard">{c && <span className="key">{keyOf(board, c)}</span>}{a.title}</span><span className="when">{fmtTime(a.at)}</span></span></button> })}</div></aside>}
     {panel === 'members' && uid && <Members board={board} uid={uid} onClose={() => setPanel(null)} />}
-    {panel === 'settings' && <BoardForm board={board} onClose={() => setPanel(null)} onSave={async v => { const { error } = await sb.from('kb_boards').update(v).eq('id', board.id); if (error) throw error; setBoard({ ...board, ...v }); setPanel(null) }} />}
+    {panel === 'import' && <ImportCards board={board} cards={cards} onClose={() => setPanel(null)} onDone={load} />}
+    {panel === 'settings' && <BoardForm board={board} onImport={() => setPanel('import')} onClose={() => setPanel(null)} onSave={async v => { const { error } = await sb.from('kb_boards').update(v).eq('id', board.id); if (error) throw error; setBoard({ ...board, ...v }); setPanel(null) }} />}
   </>
 }

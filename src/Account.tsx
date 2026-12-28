@@ -106,7 +106,7 @@ export function Home({ session }: { session: Session }) {
 }
 
 type BoardValues = { name: string; description: string; groups: Group[]; qa_name: string | null }
-export function BoardForm({ board, onClose, onSave }: { board?: Board; onClose: () => void; onSave: (v: BoardValues) => Promise<void> }) {
+export function BoardForm({ board, onImport, onClose, onSave }: { board?: Board; onImport?: () => void; onClose: () => void; onSave: (v: BoardValues) => Promise<void> }) {
   const [groups, setGroups] = useState<Group[]>(board?.groups ?? [])
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -125,6 +125,7 @@ export function BoardForm({ board, onClose, onSave }: { board?: Board; onClose: 
           <button type="button" className="mini del" onClick={() => setGroups(groups.filter(x => x.id !== g.id))}>เอาออก</button></div>)}
         {groups.length < 6 && <button type="button" className="mini" onClick={() => setGroups([...groups, { id: crypto.randomUUID().slice(0, 8), name: '' }])}>เพิ่มกลุ่ม</button>}
       </fieldset>
+      {onImport && <button type="button" className="btn subtle" onClick={onImport}>นำเข้างานจากไฟล์</button>}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="actions"><button type="button" className="btn subtle" onClick={onClose}>ยกเลิก</button><button className="btn" disabled={busy}>{board ? 'บันทึก' : 'สร้างบอร์ด'}</button></div>
     </form></Dialog>
