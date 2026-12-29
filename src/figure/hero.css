@@ -3,9 +3,10 @@
 .busy::before { background:#FFC457; opacity:0 } .busy::after { background:#F47451; opacity:0 }
 .busy[data-level="2"]::before { opacity:1 } .busy[data-level="3"]::after { opacity:1 }
 .busy-fig { position:absolute; inset:0; cursor:pointer } .busy-fig canvas { display:block; touch-action:pan-y }
+.busy-art { position:absolute; right:12%; top:50%; width:min(38%,240px); aspect-ratio:1; transform:translateY(-50%); display:grid; place-items:center; border-radius:28%; background:#D97757 } .busy-art svg { width:62% }
 .busy-txt { position:absolute; left:28px; top:26px; pointer-events:none; font-size:15px; font-weight:500 } .busy-txt h1 { color:inherit; font-size:28px; font-weight:700; line-height:1.25 } .busy-txt h2 { color:inherit; margin-top:14px; font-size:24px; font-weight:600; line-height:1.2; display:flex; align-items:baseline; gap:8px } .busy-txt h2 b { font-size:68px; font-weight:700; line-height:1.05; letter-spacing:-.02em }
 .busy-mood { font-size:17px; font-weight:600; animation:mood .5s ease } @keyframes mood { from { opacity:0; transform:translateY(6px) } }
-@media (max-width:640px) { .busy { height:500px } .busy-txt { left:20px; top:16px } .busy-txt h2 b { font-size:52px } .busy-txt h1 { max-width:calc(100vw - 200px); font-size:22px } .busy-txt h2 { margin-top:8px; font-size:20px } }
+@media (max-width:640px) { .busy { height:500px } .busy-art { right:auto; left:50%; top:auto; bottom:48px; width:210px; transform:translateX(-50%) } .busy-txt { left:20px; top:16px } .busy-txt h2 b { font-size:52px } .busy-txt h1 { max-width:calc(100vw - 200px); font-size:22px } .busy-txt h2 { margin-top:8px; font-size:20px } }
 @media (prefers-reduced-motion:reduce) { .busy-mood { animation:none } .busy::before,.busy::after { transition:none } }
 .busy-btns { position:absolute; left:28px; bottom:24px; display:flex; gap:8px } .busy-open { min-height:40px; padding:0 18px; border:0; border-radius:20px; background:#fff; color:#0F3260; font-size:15px; font-weight:600; cursor:pointer } .busy-open:hover { background:#E8F3FF }
 .busy-edit { height:auto; overflow:clip; display:grid; grid-template-columns:360px minmax(0,1fr) }

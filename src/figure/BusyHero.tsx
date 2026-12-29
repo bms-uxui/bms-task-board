@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Figure } from './engine'
 import { LOOK, type Look } from './look'
 import { Wardrobe, hairSet, shotList } from './Wardrobe'
@@ -8,7 +8,7 @@ const MOOD = ['ว่างอยู่ พักก่อนได้', 'ทำ
 
 export type Profile = { look: Look; name: string; position: string }
 /** หัวหน้าโปรไฟล์: ชื่อ ตำแหน่ง จำนวนงานในมือ กับตัวละครที่ยุ่งตามจำนวนนั้น */
-export function BusyHero({ count: known, name, position, look: saved = LOOK, named = true, onSave, onShare, onReady }: { count: number | null; name: string; position: string; look?: Look; /** false = ยังไม่มีชื่อให้แก้ (ยังไม่อยู่บอร์ดไหน) */ named?: boolean; onSave?: (v: Profile) => Promise<void>; onShare?: () => void; onReady?: (f: Figure | null) => void }) {
+export function BusyHero({ count: known, name, position, look: saved = LOOK, art, onSave, onShare, onReady }: { count: number | null; name: string; position: string; look?: Look; /** รูปแทนตัวละคร ตัวละครยังโหลดแต่ซ่อนและไม่ขยับ เพราะใช้วาดรูปเพื่อนร่วมทีม */ art?: ReactNode; onSave?: (v: Profile) => Promise<void>; onShare?: () => void; onReady?: (f: Figure | null) => void }) {
   const count = known ?? 0, ready = known !== null
   const [draft, setDraft] = useState<Look | null>(null), [who, setWho] = useState({ name, position }) // draft มีค่า = กำลังแก้โปรไฟล์
   const [pics, setPics] = useState<Record<string, string>>({}), [tab, setTab] = useState(0), [up, setUp] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState('')
@@ -22,7 +22,7 @@ export function BusyHero({ count: known, name, position, look: saved = LOOK, nam
     import('./engine').then(({ createFigure }) => {
       if (off || !host.current) return
       fig.current = createFigure(host.current, {
-        count: now.current.count, look: now.current.look, still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        count: now.current.count, look: now.current.look, still: !!art || matchMedia('(prefers-reduced-motion: reduce)').matches,
         // จอกว้าง: ตัวอยู่ขวา โต๊ะยาวไปใต้ข้อความ จอแคบ: ข้อความอยู่บน ตัวอยู่ล่าง ตอนแต่งตัว: จอกว้างเห็นเต็มตัว จอแคบเห็นครึ่งตัว
         frame: (w, h) => {
           const wide = w > 640
@@ -52,17 +52,18 @@ export function BusyHero({ count: known, name, position, look: saved = LOOK, nam
   const close = () => { setDraft(null); setErr(''); requestAnimationFrame(() => opener.current?.focus()) }
   const save = async () => {
     if (!draft) return
-    if (named && !who.name.trim()) return setErr('ใส่ชื่อก่อนบันทึก')
+    if (!who.name.trim()) return setErr('ใส่ชื่อก่อนบันทึก')
     setBusy(true); setErr('')
     try { await onSave?.({ look: draft, name: who.name.trim(), position: who.position.trim() }); close() } catch { setErr('บันทึกไม่สำเร็จ ลองกดบันทึกอีกครั้ง') } finally { setBusy(false) }
   }
   const lv = editing ? 1 : Math.min(3, count)
   return (
     <section className={editing ? 'busy busy-edit' : 'busy'} data-level={lv}>
-      <div className="busy-fig" ref={host} role="img" aria-label={editing ? 'ตัวอย่างตัวละคร' : `ตัวละครของ ${name} ${MOOD[lv]}`} />
+      {art && <div className="busy-art">{art}</div>}
+      <div className="busy-fig" ref={host} style={art ? { visibility: 'hidden' } : undefined} role="img" aria-label={editing ? 'ตัวอย่างตัวละคร' : `ตัวละครของ ${name} ${MOOD[lv]}`} />
       {!editing && <div className="busy-txt"><h1>{name}</h1>{position && <p>{position}</p>}{ready && <><h2><b>{count}</b> งานในมือ</h2><p className="busy-mood" key={lv}>{MOOD[lv]}</p></>}</div>}
       {!editing && (onSave || onShare) && <div className="busy-btns">{up && onSave && <button ref={opener} type="button" className="busy-open" onClick={() => { setDraft(saved); setWho({ name, position }); setTab(hairSet(saved)) }}>แก้ไขโปรไฟล์</button>}{ready && onShare && <button type="button" className="busy-open" onClick={onShare}>แชร์โปรไฟล์</button>}</div>}
-      {editing && <Wardrobe look={look} who={who} onWho={setWho} named={named} pics={pics} tab={tab} onTab={setTab} busy={busy} err={err} onChange={l => { setDraft(l); if (l.sex !== look.sex) setTab(hairSet(l)) }} onSave={save} onCancel={close} />}
+      {editing && <Wardrobe look={look} who={who} onWho={setWho} pics={pics} tab={tab} onTab={setTab} busy={busy} err={err} onChange={l => { setDraft(l); if (l.sex !== look.sex) setTab(hairSet(l)) }} onSave={save} onCancel={close} />}
     </section>
   )
 }

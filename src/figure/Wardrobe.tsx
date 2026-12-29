@@ -39,7 +39,7 @@ function FromPhoto({ look, onChange }: { look: Look; onChange: (l: Look) => void
   </div>
 }
 
-export function Wardrobe({ look, who, onWho, named, pics, tab, onTab, busy, err, onChange, onSave, onCancel }: { look: Look; who: { name: string; position: string }; onWho: (v: { name: string; position: string }) => void; named: boolean; pics: Record<string, string>; tab: number; onTab: (i: number) => void; busy: boolean; err: string; onChange: (l: Look) => void; onSave: () => void; onCancel: () => void }) {
+export function Wardrobe({ look, who, onWho, pics, tab, onTab, busy, err, onChange, onSave, onCancel }: { look: Look; who: { name: string; position: string }; onWho: (v: { name: string; position: string }) => void; pics: Record<string, string>; tab: number; onTab: (i: number) => void; busy: boolean; err: string; onChange: (l: Look) => void; onSave: () => void; onCancel: () => void }) {
   const set = (p: Partial<Look>) => onChange({ ...look, ...p }), s = look.sex
   const tile = (group: string) => (id: string, label: string) => <span className="wd-tile">{pics[`${group}-${id}`] ? <img src={pics[`${group}-${id}`]} alt="" width={56} height={56} /> : <i />}{label}</span>
   const dot = (id: string, label: string) => <span className="wd-dot" style={{ background: id }}><em>{label}</em></span>
@@ -48,7 +48,7 @@ export function Wardrobe({ look, who, onWho, named, pics, tab, onTab, busy, err,
   return (
     <form ref={form} className="wd" aria-label="แก้ไขโปรไฟล์" onSubmit={e => { e.preventDefault(); onSave() }} onKeyDown={e => { if (e.key === 'Escape') onCancel() }}>
       <div className="wd-list">
-        {named && <label className="wd-job"><b>ชื่อ</b><input value={who.name} maxLength={60} autoComplete="off" onChange={e => onWho({ ...who, name: e.target.value })} /></label>}
+        <label className="wd-job"><b>ชื่อ</b><input value={who.name} maxLength={60} autoComplete="off" onChange={e => onWho({ ...who, name: e.target.value })} /></label>
         <label className="wd-job"><b>ตำแหน่ง</b><input value={who.position} maxLength={80} placeholder="เช่น นักออกแบบ UX/UI" onChange={e => onWho({ ...who, position: e.target.value })} /></label>
         <FromPhoto look={look} onChange={onChange} />
         <Pick name="sex" title="เพศ" list={SEX} value={s} onPick={sex => set({ sex })} face={(_, label) => <span>{label}</span>} />

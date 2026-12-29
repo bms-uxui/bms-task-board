@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { sb, errText, type Board, type Group } from './lib'
 import { Dialog } from './Dialog'
@@ -13,22 +13,36 @@ function Credentials({ isNew }: { isNew: boolean }) {
   </>
 }
 
+const Seg = ({ isNew, set }: { isNew: boolean; set: (v: boolean) => void }) => <div className="seg" role="group" aria-label="บัญชี">
+  <button type="button" aria-pressed={!isNew} onClick={() => set(false)}>มีบัญชีแล้ว</button>
+  <button type="button" aria-pressed={isNew} onClick={() => set(true)}>สร้างบัญชี</button>
+</div>
+
+/** ใครก็สร้างบัญชีได้ บัญชีใหม่ยังไม่เห็นบอร์ดของใคร จนกว่าจะสร้างเองหรือได้ลิงก์เชิญ */
 export function Login({ back, session }: { back?: string; session: Session | null }) {
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
-  useEffect(() => { if (session) go(back ? `/b/${back}` : '/') }, [session, back])
+  const [isNew, setIsNew] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), making = useRef(false)
+  useEffect(() => { if (session && !making.current) go(back ? `/b/${back}` : '/') }, [session, back])
   const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const f = new FormData(e.currentTarget)
-    setBusy(true); setErr('')
-    const { error } = await sb.auth.signInWithPassword({ email: String(f.get('email')).trim(), password: String(f.get('password')) })
-    setBusy(false); if (error) setErr(errText(error))
+    e.preventDefault(); const f = new FormData(e.currentTarget), cred = { email: String(f.get('email')).trim(), password: String(f.get('password')) }
+    setBusy(true); setErr(''); making.current = isNew
+    try {
+      const { data, error } = isNew ? await sb.auth.signUp(cred) : await sb.auth.signInWithPassword(cred)
+      if (error) throw error
+      if (isNew) {
+        if (!data.session) throw new Error('ส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดลิงก์นั้นก่อน แล้วกลับมาเข้าสู่ระบบ')
+        const r = await sb.rpc('kb_save_profile', { p_name: String(f.get('name')).trim(), p_position: '', p_look: null }); if (r.error) throw r.error
+        making.current = false; go(back ? `/b/${back}` : '/')
+      }
+    } catch (x) { making.current = false; setErr(errText(x)); setBusy(false) }
   }
   return (
     <main className="gate"><form className="panel" onSubmit={submit}>
-      <h1>เข้าสู่ระบบ</h1>
-      <p className="hint">สำหรับคนที่แก้ไขบอร์ดได้ ถ้าต้องการดูอย่างเดียว เปิดจากลิงก์ของบอร์ดได้เลย</p>
-      <Credentials isNew={false} />
+      <h1>BMS Task Board</h1>
+      <Seg isNew={isNew} set={v => { setIsNew(v); setErr('') }} />
+      {isNew && <label>ชื่อที่ให้ทีมเห็น<input name="name" required maxLength={60} autoComplete="name" /></label>}
+      <Credentials isNew={isNew} />
       {err && <p className="err" role="alert">{err}</p>}
-      <button className="btn" disabled={busy}>{busy ? 'กำลังเข้าสู่ระบบ' : 'เข้าสู่ระบบ'}</button>
+      <button className="btn" disabled={busy}>{busy ? (isNew ? 'กำลังสร้างบัญชี' : 'กำลังเข้าสู่ระบบ') : isNew ? 'สร้างบัญชี' : 'เข้าสู่ระบบ'}</button>
       {back && <button type="button" className="btn subtle" onClick={() => go(`/b/${back}`)}>กลับไปที่บอร์ด</button>}
     </form></main>
   )
@@ -36,7 +50,9 @@ export function Login({ back, session }: { back?: string; session: Session | nul
 
 export function Invite({ token, session }: { token: string; session: Session | null }) {
   const [info, setInfo] = useState<{ board_name: string } | null | undefined>(undefined)
-  const [isNew, setIsNew] = useState(true)
+  const [isNew, setIsNew] = useState(true), [name, setName] = useState(''), uid = session?.user.id
+  // เข้าสู่ระบบอยู่แล้ว: ใส่ชื่อที่ใช้อยู่ให้เลย
+  useEffect(() => { if (uid) sb.from('kb_profiles').select('name').eq('user_id', uid).maybeSingle().then(({ data }) => { if (data?.name) setName(v => v || data.name) }) }, [uid])
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   useEffect(() => {
     sb.rpc('kb_invite_info', { p_token: token }).then(({ data, error }) => { if (error) setErr(errText(error)); setInfo(data ?? null) })
@@ -63,12 +79,9 @@ export function Invite({ token, session }: { token: string; session: Session | n
   return (
     <main className="gate"><form className="panel" onSubmit={submit}>
       <h1>เข้าร่วมบอร์ด {info.board_name}</h1>
-      {!session && <div className="seg" role="group" aria-label="บัญชี">
-        <button type="button" aria-pressed={isNew} onClick={() => setIsNew(true)}>สร้างบัญชี</button>
-        <button type="button" aria-pressed={!isNew} onClick={() => setIsNew(false)}>มีบัญชีแล้ว</button>
-      </div>}
+      {!session && <Seg isNew={isNew} set={setIsNew} />}
       {session && <p className="hint">เข้าสู่ระบบอยู่ด้วย {session.user.email}</p>}
-      <label>ชื่อที่ให้ทีมเห็น<input name="name" required maxLength={60} autoComplete="name" /></label>
+      <label>ชื่อที่ให้ทีมเห็น<input name="name" required maxLength={60} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>
       {!session && <Credentials isNew={isNew} />}
       {err && <p className="err" role="alert">{err}</p>}
       <button className="btn" disabled={busy}>{busy ? 'กำลังเข้าร่วม' : 'เข้าร่วมบอร์ด'}</button>

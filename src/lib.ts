@@ -82,6 +82,8 @@ export function errText(e: unknown) {
   if (/invite_invalid/.test(m)) return 'ลิงก์เชิญนี้ใช้ไปแล้วหรือหมดอายุ ขอลิงก์ใหม่จากเจ้าของบอร์ด'
   if (/parent_cycle/.test(m)) return 'ย้ายไม่ได้ เพราะจะกลายเป็นงานย่อยของตัวเอง'
   if (/assignee_not_member/.test(m)) return 'คนนี้ไม่ได้อยู่ในบอร์ดแล้ว เลือกผู้รับผิดชอบคนอื่น'
+  if (/name_required/.test(m)) return 'ใส่ชื่อก่อน'
+  if (/too_many_boards/.test(m)) return 'บัญชีนี้มีบอร์ดครบ 30 บอร์ดแล้ว ลบบอร์ดที่ไม่ใช้ก่อนสร้างใหม่'
   if (/rate limit/i.test(m)) return 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่'
   if (/fetch|network/i.test(m)) return 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'
   return m || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'

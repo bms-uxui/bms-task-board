@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { BusyHero } from './figure/BusyHero'
 import { readLook } from './figure/look'
 import { Confirm, Dialog } from './Dialog'
-import { Sum, Top } from './Home'
+import { Top } from './Home'
+import { Sum } from './Stats'
 import { errText, sb } from './lib'
 
 /** กล่องแชร์: เปิดลิงก์ คัดลอก หรือปิดลิงก์ของโปรไฟล์ตัวเอง */
