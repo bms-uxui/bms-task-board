@@ -31,8 +31,8 @@
   --mb-lit: #CBD5E3; --mb-sh: #B4C0D1; --mf-lit: #8FA3BF; --mf-sh: #6A7E9C;
   --snow: #FFFFFF; --snow-sh: #D5DEEA; --hill: #BFD8C9; --hill-2: #A9CBB8; --pine: #3F8462; --pine-sh: #2F6B4E;
   --trail: #FFFFFF; --halo: #F7F8F9; --pack: #E56910; --skin: #F1C9A5; --pants: #44546F; --gshadow: #091E42;
-  --f-body: "IBM Plex Sans Thai", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --f-body: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --f-mono: var(--f-body);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
