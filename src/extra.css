@@ -37,3 +37,7 @@ body:has(.staff) { background:var(--sunken) } .staff { max-width:1120px } .staff
 .face { flex:none; display:grid; place-items:center; width:72px; height:72px; overflow:hidden; border-radius:18px; background:#C4E2FF; color:#0F3260; font-size:28px; font-weight:600 } .face[data-level="2"] { background:#FFC457 } .face[data-level="3"] { background:#F47451 }
 @media (max-width:760px) { .home.staff { padding:12px 12px 32px } .two { grid-template-columns:minmax(0,1fr) } .sum dl { grid-template-columns:1fr 1fr; row-gap:16px } .sum dl > div:nth-child(3) { border-left:0 } }
 @media (max-width:640px) { .staff .busy .wd { border-radius:0 0 24px 24px } .staff .busy .wd-foot { border-radius:0 0 24px 24px } }
+/* กล่องแชร์โปรไฟล์ */
+.sheet .seg { background:var(--hover) } .sheet .seg button { flex:1; min-height:40px; color:var(--ink-2) } .sheet .seg button[aria-pressed=true] { background:var(--bg); color:var(--blue); box-shadow:var(--shadow) }
+.pane { display:grid; gap:12px } .pane[hidden] { display:none } .pane .actions a.btn { text-decoration:none }
+.gif { width:min(100%,46dvh); margin-inline:auto; display:grid; place-items:center; overflow:hidden; border-radius:12px; background:var(--hover); color:var(--ink-2) } .gif img { display:block; width:100% } .gif p { display:grid; justify-items:center; gap:6px; margin:0; font-size:15px; font-weight:500 } .gif b { font-size:28px; font-weight:700; color:var(--ink) } .gif progress { width:180px; accent-color:var(--blue) }

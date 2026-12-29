@@ -4,7 +4,7 @@ import { LOOK, type Look } from './look'
 import { Wardrobe, hairSet, shotList } from './Wardrobe'
 import './hero.css'
 
-const MOOD = ['ว่างอยู่ พักก่อนได้', 'ทำไปเรื่อย ๆ สบาย ๆ', 'เริ่มเร่งมือแล้ว', 'งานล้นมือแล้ว']
+export const MOOD = ['ว่างอยู่ พักก่อนได้', 'ทำไปเรื่อย ๆ สบาย ๆ', 'เริ่มเร่งมือแล้ว', 'งานล้นมือแล้ว']
 
 export type Profile = { look: Look; name: string; position: string }
 /** หัวหน้าโปรไฟล์: ชื่อ ตำแหน่ง จำนวนงานในมือ กับตัวละครที่ยุ่งตามจำนวนนั้น */

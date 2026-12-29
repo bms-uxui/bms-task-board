@@ -9,7 +9,7 @@ export const levelOf = (count: number) => Math.min(3, Math.max(0, Math.floor(cou
 export type Frame = { size: number; left: number; top: number }
 /** รูปตัวอย่าง: key ใช้อ้างกลับ face = ซูมใบหน้า */
 export type Shot = { key: string; look: Look; face: boolean }
-export type Figure = { setCount: (n: number) => void; setLook: (l: Look) => void; setEdit: (on: boolean) => void; shots: (list: Shot[]) => Record<string, string>; portraits: (list: { key: string; look: Look }[]) => Record<string, string>; dispose: () => void; debug: (level: number, act: string, seconds: number) => void }
+export type Figure = { setCount: (n: number) => void; setLook: (l: Look) => void; setEdit: (on: boolean) => void; shots: (list: Shot[]) => Record<string, string>; portraits: (list: { key: string; look: Look }[]) => Record<string, string>; /** เดินภาพทีละช่วงเวลาแล้วคืนผืนภาพ ใช้ตอนทำ GIF */ tick: (sec: number) => HTMLCanvasElement; dispose: () => void; debug: (level: number, act: string, seconds: number) => void }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0)
 const X = V(), Y = V(), Z = V(), V1 = V(), BAS = new THREE.Matrix4(), OBJ = new THREE.Object3D(), COL = new THREE.Color()
@@ -257,6 +257,7 @@ export function createFigure(host: HTMLElement, opts: { count: number; look?: Lo
     setLook(l) { worn = l; f.dress(l); if (edit) pop = Math.max(pop, 0.9); if (opts.still) settle(0.1) },
     setEdit(on) { edit = on; target = on ? 1 : levelOf(count); resize(); if (opts.still) settle(4) },
     shots, portraits,
+    tick(sec) { tx = ty = 0; const n = Math.max(1, Math.round(sec * 60)); for (let i = 0; i < n; i++) step(sec / n); draw(); return renderer.domElement },
     debug(level, a, sec) { renderer.setAnimationLoop(null); L = target = level; act = 'work'; actT = 0; settle(1.5); act = a; actT = 0; settle(sec) },
     dispose() {
       renderer.setAnimationLoop(null); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', run); window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); host.removeEventListener('click', poke)

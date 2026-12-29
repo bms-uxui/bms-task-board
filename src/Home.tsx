@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import type { Figure } from './figure/engine'
-import { BusyHero } from './figure/BusyHero'
+import { BusyHero, MOOD } from './figure/BusyHero'
 import { readLook, type Look } from './figure/look'
 import { BoardForm } from './Account'
 import { ShareProfile } from './ShareProfile'
 import { CLAUDE, ClaudeMark, Lozenge } from './bits'
-import { Persona } from './Persona'
+import { Persona, nickname, type Extra } from './Persona'
 import { lastDone, type Done, type Task } from './Stats'
 import { byPos, errText, firstLine, keyOf, sb, type Board, type Card } from './lib'
 
@@ -26,7 +26,7 @@ export const Top = ({ children }: { children?: ReactNode }) => <header className
 export function Home({ session, id }: { session: Session; id: string }) {
   const uid = session.user.id, mine = id === uid
   const [d, setD] = useState<Data | null>(null), [open, setOpen] = useState<'board' | 'share' | null>(null), [err, setErr] = useState('')
-  const [fig, setFig] = useState<Figure | null>(null), [pics, setPics] = useState<Record<string, string>>({}), drawn = useRef(new Map<string, string>()), notes = useRef<Map<string, number> | null>(null)
+  const [fig, setFig] = useState<Figure | null>(null), [pics, setPics] = useState<Record<string, string>>({}), drawn = useRef(new Map<string, string>()), extra = useRef<Extra | null>(null)
   const load = useCallback(async () => {
     try {
       const [m, p, tasks, done] = await Promise.all([
@@ -36,8 +36,11 @@ export function Home({ session, id }: { session: Session; id: string }) {
         sb.from('kb_activity').select('card_id, at').eq('kind', 'status').eq('to_val', 'done').order('at', { ascending: false }).limit(1000),
       ])
       const bad = m.error ?? p.error ?? done.error; if (bad) throw bad
-      // ใช้แค่ความยาวโน้ต อ่านครั้งเดียวตอนเปิดหน้า ไม่โหลดซ้ำทุกครั้งที่การ์ดขยับ
-      notes.current ??= new Map((await every<{ id: string; note: string }>((a, b) => sb.from('kb_cards').select('id,note').is('parent_id', null).order('id').range(a, b))).map(c => [c.id, c.note.length]))
+      // ใช้แค่ความยาวโน้ตกับว่างานไหนมีงานย่อย อ่านครั้งเดียวตอนเปิดหน้า ไม่โหลดซ้ำทุกครั้งที่การ์ดขยับ
+      if (!extra.current) {
+        const all = await every<{ id: string; note: string; parent_id: string | null }>((a, b) => sb.from('kb_cards').select('id,note,parent_id').order('id').range(a, b))
+        extra.current = { notes: new Map(all.map(c => [c.id, c.note.length])), split: new Set(all.flatMap(c => c.parent_id ?? [])) }
+      }
       setErr(''); setD({ seats: m.data as unknown as Seat[], rows: p.data as Row[], tasks, done: done.data as Done[] })
     } catch (e) { setErr(errText(e)) }
   }, [])
@@ -76,7 +79,7 @@ export function Home({ session, id }: { session: Session; id: string }) {
       {!d && !err && <p className="loading">กำลังโหลด</p>}
       {d && <>
         {!boards.length ? <section className="box2 first"><h2>เริ่มจากบอร์ดแรก</h2><p>สร้างบอร์ดของตัวเอง หรือเปิดลิงก์เชิญที่เพื่อนส่งมาเพื่อเข้าร่วมบอร์ดของเขา</p>{mine && <button type="button" className="btn" onClick={() => setOpen('board')}>สร้างบอร์ด</button>}</section> : <>
-          <Persona tasks={my} boards={boards} notes={notes.current ?? new Map()} finished={finished} face={id === CLAUDE ? <ClaudeMark /> : pics[id] ? <img src={pics[id]} alt="" /> : who.name[0]} />
+          <Persona tasks={my} boards={boards} extra={extra.current!} finished={finished} face={id === CLAUDE ? <ClaudeMark /> : pics[id] ? <img src={pics[id]} alt="" /> : who.name[0]} />
           <div className="two">
             <section className="box2"><h2>งานในมือ</h2>
               {hand.length ? <ul className="hand">{hand.map(t => { const b = seats.find(s => s.board_id === t.board_id)?.kb_boards; return b && <li key={t.id}><a href={`#/b/${b.slug}/${t.num}`}><span className="ht">{firstLine(t.title)}</span><span className="hm"><span className="key">{keyOf(b, t as Card)}</span>{boards.length > 1 && <span>{b.name}</span>}</span><Lozenge board={b} s={t.status} /></a></li> })}</ul>
@@ -88,7 +91,7 @@ export function Home({ session, id }: { session: Session; id: string }) {
           {team.length > 0 && <section className="box2"><h2>ทีม</h2><ul className="team">{team.map(p => <li key={p.id}><a href={`#/p/${p.id}`}><span className={p.id === CLAUDE ? 'face bot' : 'face'} data-level={Math.min(3, p.hand)}>{p.id === CLAUDE ? <ClaudeMark /> : pics[p.id] ? <img src={pics[p.id]} alt="" width={72} height={72} /> : p.name[0]}</span><span className="tm"><b>{p.name}</b>{p.position && <span>{p.position}</span>}<span>{p.hand ? `${p.hand} งานในมือ` : 'ไม่มีงานค้าง'}</span></span></a></li>)}</ul></section>}
         </>}
       </>}
-      {open === 'share' && <ShareProfile onClose={() => setOpen(null)} />}
+      {open === 'share' && <ShareProfile badge={{ name: who.name, position: who.position, look: who.look, count: who.hand, mood: MOOD[Math.min(3, who.hand)], title: nickname(my, extra.current!) }} onClose={() => setOpen(null)} />}
       {open === 'board' && <BoardForm onClose={() => setOpen(null)} onSave={async v => {
         const { data, error } = await sb.rpc('kb_create_board', { p_name: v.name, p_description: v.description, p_groups: v.groups })
         if (error) throw error
