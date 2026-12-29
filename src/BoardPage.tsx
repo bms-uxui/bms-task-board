@@ -40,7 +40,7 @@ function Column({ s, n, over, children }: { s: { id: Status; name: string }; n: 
     <div className={over ? 'list over' : 'list'}>{n ? children : <div className="empty">ไม่มีงาน</div>}</div></section>
 }
 
-export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
+export function BoardPage({ slug, uid, open }: { slug: string; uid: string | null; open: number | null }) {
   const [board, setBoard] = useState<Board | null | undefined>(undefined); const [cards, setCards] = useState<Card[]>([])
   const [comments, setComments] = useState<Comment[]>([]); const [activity, setActivity] = useState<Activity[]>([])
   const [me, setMe] = useState<Pick<Member, 'role' | 'display_name'> | null>(null)
@@ -110,6 +110,14 @@ export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
     return lane ? [{ id: lane.id }] : []
   }
 
+  const openCard = (id: string, tab: 'all' | 'comments' = 'all') => { setPanel(null); setSeen(v => ({ ...v, cards: { ...v.cards, [id]: Date.now() } })); setView({ id, tab, preset: {} }) }
+  // ลิงก์ที่ชี้การ์ด (#/b/บอร์ด/เลข): เปิดการ์ดครั้งเดียวเมื่อโหลดเสร็จ แล้วคืนลิงก์เป็นของบอร์ด
+  const linked = useRef(open)
+  useEffect(() => {
+    const c = linked.current && cards.find(x => x.num === linked.current); if (!c) return
+    linked.current = null; history.replaceState(null, '', `#/b/${slug}`); openCard(c.id)
+  }, [cards]) // eslint-disable-line
+
   if (board === undefined) return <p className="loading">กำลังโหลดบอร์ด</p>
   if (!board) return <main className="gate"><div className="panel"><h1>เปิดบอร์ดนี้ไม่ได้</h1><p className="hint">{msg || 'ลิงก์อาจไม่ครบ หรือบอร์ดถูกลบไปแล้ว ขอลิงก์ใหม่จากคนที่ส่งมา'}</p><a className="btn subtle" href="#/">ไปหน้าแรก</a></div></main>
 
@@ -142,7 +150,6 @@ export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
     if (c.status === s && !c.parent_id && same[same.indexOf(c) + 1] === n) return
     save(c.id, { status: s, position, ...(c.parent_id ? { parent_id: null } : {}) }).catch(fail)
   }
-  const openCard = (id: string, tab: 'all' | 'comments' = 'all') => { setPanel(null); setSeen(v => ({ ...v, cards: { ...v.cards, [id]: Date.now() } })); setView({ id, tab, preset: {} }) }
   const closeCard = () => { if (view?.id) { const id = view.id; setSeen(v => ({ ...v, cards: { ...v.cards, [id]: Date.now() } })) } setView(null) }
   const create = async (d: Draft) => {
     const { data, error } = await sb.from('kb_cards').insert({ ...d, board_id: board.id, position: d.parent_id ? endPos(kids.get(d.parent_id) ?? []) : endPos(cards.filter(c => c.status === d.status && !c.parent_id)) }).select().single()
@@ -165,7 +172,7 @@ export function BoardPage({ slug, uid }: { slug: string; uid: string | null }) {
       {me?.role === 'owner' && <><button type="button" className="btn link" onClick={() => setPanel('members')}>สมาชิก</button><button type="button" className="btn link" onClick={() => setPanel('settings')}>ตั้งค่า</button></>}
       {canEdit && <button type="button" className="icon-btn" title="การเปลี่ยนแปลงล่าสุด" aria-label={fresh ? `การเปลี่ยนแปลงล่าสุด ใหม่ ${fresh} รายการ` : 'การเปลี่ยนแปลงล่าสุด'} onClick={() => { if (panel === 'updates') return setPanel(null); setPrev(seen.at); setSeen(v => ({ ...v, at: Date.now() })); setPanel('updates') }}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>{fresh > 0 && <span className="nbadge">{fresh > 99 ? '99+' : fresh}</span>}</button>}
-      {me ? <Avatar name={me.display_name} lg /> : !uid && <a className="btn subtle" href={`#/login/${slug}`}>เข้าสู่ระบบ</a>}</header>
+      {me ? <a href="#/" title="โปรไฟล์ของฉัน" aria-label="โปรไฟล์ของฉัน"><Avatar name={me.display_name} lg /></a> : !uid && <a className="btn subtle" href={`#/login/${slug}`}>เข้าสู่ระบบ</a>}</header>
     <main className="page">
       <div><nav className="crumbs" aria-label="breadcrumb">{uid ? <a href="#/">Projects</a> : <span>Projects</span>}<span aria-hidden="true">/</span><span>{board.name}</span><span aria-hidden="true">/</span><span>Board</span></nav><h1>บอร์ด {board.name}</h1>{board.description && <p className="sub">{board.description}</p>}</div>
       <Climb scope={scope} all={cards} filtered={!!group || !!area} cols={cols} />

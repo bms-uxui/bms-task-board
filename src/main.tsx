@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Session } from '@supabase/supabase-js'
 import { sb } from './lib'
-import { Home, Invite, Login } from './Account'
+import { Invite, Login } from './Account'
+import { Home } from './Home'
 import { BoardPage } from './BoardPage'
+import { Demo } from './figure/Demo'
 import './board.css'
 import './extra.css'
 
@@ -20,10 +22,11 @@ function App() {
     return () => { window.removeEventListener('hashchange', on); data.subscription.unsubscribe() }
   }, [])
   if (session === undefined) return <p className="loading">กำลังโหลด</p>
-  const [page, arg] = route
+  const [page, arg, num] = route
   const uid = session?.user.id ?? null
-  if (page === 'b' && arg) return <BoardPage key={arg + uid} slug={arg} uid={uid} />
+  if (page === 'b' && arg) return <BoardPage key={[arg, uid, num].join()} slug={arg} uid={uid} open={Number(num) || null} />
   if (page === 'invite' && arg) return <Invite token={arg} session={session} />
+  if (import.meta.env.DEV && page === 'figure') return <Demo />
   if (page === 'login') return <Login back={arg} session={session} />
   return session ? <Home session={session} /> : <Login session={session} />
 }

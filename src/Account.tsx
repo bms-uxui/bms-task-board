@@ -76,35 +76,6 @@ export function Invite({ token, session }: { token: string; session: Session | n
   )
 }
 
-export function Home({ session }: { session: Session }) {
-  const [boards, setBoards] = useState<(Board & { role: string })[] | null>(null)
-  const [adding, setAdding] = useState(false); const [err, setErr] = useState('')
-  useEffect(() => {
-    sb.from('kb_members').select('role, kb_boards(id,slug,name,description,groups,qa_name,key_prefix)').eq('user_id', session.user.id).then(({ data, error }) => {
-      if (error) return setErr(errText(error))
-      setBoards((data as unknown as { role: string; kb_boards: Board }[]).map(r => ({ ...r.kb_boards, role: r.role })).sort((a, b) => a.name.localeCompare(b.name, 'th')))
-    })
-  }, [session.user.id])
-  return (
-    <main className="home">
-      <header><div><h1>บอร์ดของฉัน</h1><p className="sub">{session.user.email}</p></div>
-        <div className="bar"><button className="btn subtle" onClick={() => sb.auth.signOut({ scope: 'local' })}>ออกจากระบบ</button>
-          {boards?.some(b => b.role === 'owner') && <button className="btn" onClick={() => setAdding(true)}>สร้างบอร์ด</button>}</div></header>
-      {err && <p className="err" role="alert">{err}</p>}
-      {!boards && !err && <p className="loading">กำลังโหลด</p>}
-      {boards?.length === 0 && <div className="panel"><h2>ยังไม่มีบอร์ด</h2><p className="hint">บอร์ดจะขึ้นที่นี่เมื่อเจ้าของบอร์ดส่งลิงก์เชิญมาให้ และคุณกดเข้าร่วม</p></div>}
-      <ul className="boards">{boards?.map(b => <li key={b.id}><a href={`#/b/${b.slug}`}><b>{b.name}</b>
-        {b.description && <span>{b.description}</span>}<small>{b.role === 'owner' ? 'เจ้าของบอร์ด' : 'แก้ไขได้'}</small></a></li>)}</ul>
-      {adding && <BoardForm onClose={() => setAdding(false)} onSave={async v => {
-        const { data, error } = await sb.rpc('kb_create_board', { p_name: v.name, p_description: v.description, p_groups: v.groups })
-        if (error) throw error
-        if (v.qa_name) { const r = await sb.from('kb_boards').update({ qa_name: v.qa_name }).eq('slug', data); if (r.error) throw r.error }
-        go(`/b/${data}`)
-      }} />}
-    </main>
-  )
-}
-
 type BoardValues = { name: string; description: string; groups: Group[]; qa_name: string | null }
 export function BoardForm({ board, onImport, onClose, onSave }: { board?: Board; onImport?: () => void; onClose: () => void; onSave: (v: BoardValues) => Promise<void> }) {
   const [groups, setGroups] = useState<Group[]>(board?.groups ?? [])
