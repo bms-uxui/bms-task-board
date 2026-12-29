@@ -9,7 +9,7 @@ export const levelOf = (count: number) => Math.min(3, Math.max(0, Math.floor(cou
 export type Frame = { size: number; left: number; top: number }
 /** รูปตัวอย่าง: key ใช้อ้างกลับ face = ซูมใบหน้า */
 export type Shot = { key: string; look: Look; face: boolean }
-export type Figure = { setCount: (n: number) => void; setLook: (l: Look) => void; setEdit: (on: boolean) => void; shots: (list: Shot[]) => Record<string, string>; dispose: () => void; debug: (level: number, act: string, seconds: number) => void }
+export type Figure = { setCount: (n: number) => void; setLook: (l: Look) => void; setEdit: (on: boolean) => void; shots: (list: Shot[]) => Record<string, string>; portraits: (list: { key: string; look: Look }[]) => Record<string, string>; dispose: () => void; debug: (level: number, act: string, seconds: number) => void }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0)
 const X = V(), Y = V(), Z = V(), V1 = V(), BAS = new THREE.Matrix4(), OBJ = new THREE.Object3D(), COL = new THREE.Color()
@@ -45,6 +45,7 @@ export function createFigure(host: HTMLElement, opts: { count: number; look?: Lo
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.appendChild(renderer.domElement)
+  let worn = opts.look ?? LOOK
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(LENS, 1, 12, 60)
   const f = build(opts.look ?? LOOK), R = rng(3); scene.add(f.root)
 
@@ -231,6 +232,18 @@ export function createFigure(host: HTMLElement, opts: { count: number; look?: Lo
     }
     renderer.setViewport(0, 0, host.clientWidth, host.clientHeight); draw(); return out
   }
+  /** รูปคนครึ่งตัวของเพื่อนร่วมทีม สีผิวกับผมใช้ร่วมกับตัวใหญ่ จึงต้องคืนสีของตัวใหญ่ก่อนวาดฉากจริง */
+  function portraits(list: { key: string; look: Look }[]) {
+    const out: Record<string, string> = {}, n = 216, s = n / renderer.getPixelRatio(), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = n; g.scale(n / 100, n / 100)
+    for (const { key, look } of list) {
+      f.tint(look); dressHead(f.kit, bust, look); bust.scale.setScalar(1); bust.rotation.y = 0; const skin = `#${(f.kit.M.limb as THREE.MeshBasicMaterial).color.getHexString()}`
+      lens.position.set(4.6, 0.75, 2.2); lens.lookAt(0, 0.4, 0); lens.zoom = 0.84; lens.updateProjectionMatrix(); renderer.setViewport(0, 0, s, s); renderer.render(studio, lens)
+      g.clearRect(0, 0, 100, 100); g.fillStyle = skin; g.fillRect(44, 62, 12, 26)
+      g.fillStyle = '#194987'; g.beginPath(); g.roundRect(22, 82, 56, 40, 14); g.fill(); g.fillStyle = skin; g.beginPath(); g.ellipse(50, 82, 8, 4.5, 0, 0, Math.PI * 2); g.fill()
+      g.drawImage(renderer.domElement, 0, renderer.domElement.height - n, n, n, 0, 0, 100, 100); out[key] = c.toDataURL('image/png')
+    }
+    f.tint(worn); renderer.setViewport(0, 0, host.clientWidth, host.clientHeight); draw(); return out
+  }
   let last = 0; const loop = (now: number) => { const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; step(dt); draw() }
   const settle = (sec: number) => { for (let i = 0; i < sec * 60; i++) step(1 / 60); draw() }
   let seen = true; const run = () => renderer.setAnimationLoop(seen && !document.hidden && !opts.still ? loop : null)
@@ -241,9 +254,9 @@ export function createFigure(host: HTMLElement, opts: { count: number; look?: Lo
   resize(); settle(opts.still ? 2 : 1.2); run()
   return {
     setCount(n) { count = n; if (!edit) target = levelOf(n); if (opts.still) settle(4) },
-    setLook(l) { f.dress(l); if (edit) pop = Math.max(pop, 0.9); if (opts.still) settle(0.1) },
+    setLook(l) { worn = l; f.dress(l); if (edit) pop = Math.max(pop, 0.9); if (opts.still) settle(0.1) },
     setEdit(on) { edit = on; target = on ? 1 : levelOf(count); resize(); if (opts.still) settle(4) },
-    shots,
+    shots, portraits,
     debug(level, a, sec) { renderer.setAnimationLoop(null); L = target = level; act = 'work'; actT = 0; settle(1.5); act = a; actT = 0; settle(sec) },
     dispose() {
       renderer.setAnimationLoop(null); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', run); window.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); host.removeEventListener('click', poke)

@@ -1,31 +1,39 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import type { Figure } from './figure/engine'
 import { BusyHero } from './figure/BusyHero'
-import { readLook } from './figure/look'
+import { readLook, type Look } from './figure/look'
 import { BoardForm } from './Account'
+import { ShareProfile } from './ShareProfile'
 import { Lozenge } from './bits'
 import { byPos, errText, firstLine, keyOf, sb, type Board, type Card } from './lib'
 
-type Mine = Board & { role: 'owner' | 'editor' }
-type Task = Pick<Card, 'id' | 'board_id' | 'num' | 'title' | 'status' | 'position'>
-type Data = { name: string; boards: Mine[]; tasks: Task[]; done: number }
+type Seat = { user_id: string; board_id: string; role: 'owner' | 'editor'; display_name: string; kb_boards: Board }
+type Task = Pick<Card, 'id' | 'board_id' | 'num' | 'title' | 'status' | 'position' | 'assignee'>
+type Row = { user_id: string; position: string; look: unknown }
+type Data = { seats: Seat[]; rows: Row[]; tasks: Task[]; done: number }
 
-/** หน้าแรก: โปรไฟล์ของคนที่เข้าสู่ระบบ ตัวละครยุ่งตามงานที่ต้องทำกับกำลังทำ นับแบบเดียวกับหัวคอลัมน์บนบอร์ด (ไม่รวมงานย่อย) */
-export function Home({ session }: { session: Session }) {
-  const uid = session.user.id, saved = session.user.user_metadata ?? {}
-  const [d, setD] = useState<Data | null>(null), [adding, setAdding] = useState(false), [err, setErr] = useState('')
+export const Top = ({ children }: { children?: ReactNode }) => <header className="topnav"><a className="logo" href="#/"><span className="logo-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" stroke="#fff" strokeWidth="2" strokeLinejoin="round" /><path d="M8 5.5v5M5.5 8h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></svg></span>BMS Task Board</a><span className="nav-sp" />{children}</header>
+export const Sum = ({ doing, todo, checking, done }: Record<'doing' | 'todo' | 'checking' | 'done', number>) => <dl className="sum">{([['กำลังทำ', doing, 'blue'], ['ต้องทำ', todo, 'grey'], ['รอตรวจ', checking, 'purple'], ['เสร็จแล้ว', done, 'green']] as const).map(([n, v, c]) => <div key={n}><dt><i className={`dot-${c}`} />{n}</dt><dd>{v.toLocaleString('th-TH')} <small>งาน</small></dd></div>)}</dl>
+
+/** หน้าโปรไฟล์ ของตัวเอง (หน้าแรก) หรือของเพื่อนร่วมบอร์ด ตัวละครยุ่งตามงานที่ต้องทำกับกำลังทำ นับแบบเดียวกับหัวคอลัมน์บนบอร์ด (ไม่รวมงานย่อย) */
+export function Home({ session, id }: { session: Session; id: string }) {
+  const uid = session.user.id, mine = id === uid
+  const [d, setD] = useState<Data | null>(null), [open, setOpen] = useState<'board' | 'share' | null>(null), [err, setErr] = useState('')
+  const [fig, setFig] = useState<Figure | null>(null), [pics, setPics] = useState<Record<string, string>>({}), drawn = useRef(new Map<string, string>())
   const load = useCallback(async () => {
-    const m = await sb.from('kb_members').select('role, display_name, kb_boards(id,slug,name,description,groups,qa_name,key_prefix)').eq('user_id', uid).order('created_at')
-    if (m.error) return setErr(errText(m.error))
-    const rows = m.data as unknown as { role: Mine['role']; display_name: string; kb_boards: Board }[], own = rows.filter(r => r.role === 'owner').map(r => r.kb_boards.id)
-    // การ์ดยังไม่มีช่องผู้รับผิดชอบ งานจึงเป็นของเจ้าของบอร์ด
-    const [t, n] = await Promise.all([
-      sb.from('kb_cards').select('id,board_id,num,title,status,position').in('board_id', own).is('parent_id', null).neq('status', 'done'),
-      sb.from('kb_cards').select('id', { count: 'exact', head: true }).in('board_id', own).is('parent_id', null).eq('status', 'done'),
+    const [m, p, t] = await Promise.all([
+      sb.from('kb_members').select('user_id, board_id, role, display_name, kb_boards(id,slug,name,description,groups,qa_name,key_prefix)').order('created_at'),
+      sb.from('kb_profiles').select('user_id, position, look'),
+      sb.from('kb_cards').select('id,board_id,num,title,status,position,assignee').is('parent_id', null).neq('status', 'done'),
     ])
-    const bad = t.error ?? n.error; if (bad) return setErr(errText(bad))
-    setErr(''); setD({ name: rows[0]?.display_name ?? '', boards: rows.map(r => ({ ...r.kb_boards, role: r.role })).sort((x, y) => x.name.localeCompare(y.name, 'th')), tasks: t.data as Task[], done: n.count ?? 0 })
-  }, [uid])
+    const bad = m.error ?? p.error ?? t.error; if (bad) return setErr(errText(bad))
+    const seats = m.data as unknown as Seat[], own = seats.filter(s => s.user_id === id && s.role === 'owner').map(s => s.board_id)
+    // การ์ดที่ไม่ได้เลือกผู้รับผิดชอบเป็นงานของเจ้าของบอร์ด
+    const n = await sb.from('kb_cards').select('id', { count: 'exact', head: true }).is('parent_id', null).eq('status', 'done').or(`assignee.eq.${id}${own.length ? `,and(assignee.is.null,board_id.in.(${own.join()}))` : ''}`)
+    if (n.error) return setErr(errText(n.error))
+    setErr(''); setD({ seats, rows: p.data as Row[], tasks: t.data as Task[], done: n.count ?? 0 })
+  }, [id])
   useEffect(() => { document.title = 'BMS Task Board'; load() }, [load])
   // ย้ายการ์ดจากที่ไหนก็ตาม ตัวละครเปลี่ยนท่าตาม
   useEffect(() => {
@@ -35,28 +43,44 @@ export function Home({ session }: { session: Session }) {
     return () => { clearTimeout(wait); sb.removeChannel(ch); document.removeEventListener('visibilitychange', wake) }
   }, [uid, load])
 
-  const boards = d?.boards ?? [], of = (s: Card['status']) => (d?.tasks ?? []).filter(t => t.status === s).sort((a, b) => byPos(a as Card, b as Card))
-  const doing = of('doing'), todo = of('todo'), hand = [...doing, ...todo], check = of('review').length + of('qa').length
+  const seats = d?.seats ?? [], owner = new Map(seats.filter(s => s.role === 'owner').map(s => [s.board_id, s.user_id]))
+  const tasksOf = (u: string) => (d?.tasks ?? []).filter(t => (t.assignee ?? owner.get(t.board_id)) === u), inHand = (t: Task) => t.status === 'todo' || t.status === 'doing'
+  const person = (u: string) => { const r = d?.rows.find(x => x.user_id === u); return { id: u, name: seats.find(s => s.user_id === u)?.display_name ?? '', position: r?.position ?? '', look: readLook(r?.look), hand: tasksOf(u).filter(inHand).length } }
+  const who = person(id), team = [...new Set(seats.map(s => s.user_id))].filter(u => u !== id).map(person).sort((a, b) => a.name.localeCompare(b.name, 'th'))
+  const my = tasksOf(id), of = (s: Card['status']) => my.filter(t => t.status === s).sort((a, b) => byPos(a as Card, b as Card)), hand = [...of('doing'), ...of('todo')]
+  const boards = seats.filter(s => s.user_id === id).map(s => ({ ...s.kb_boards, role: s.role })).sort((a, b) => a.name.localeCompare(b.name, 'th'))
+  // รูปเพื่อนร่วมทีมวาดด้วยตัวละครตัวเดียวกับข้างบน หน้าตาเดิมหยิบรูปเดิม
+  const faces = JSON.stringify(team.map(p => [p.id, { ...p.look, body: 0 }]))
+  useEffect(() => {
+    if (!fig) return
+    const list = (JSON.parse(faces) as [string, Look][]).map(([key, look]) => ({ key, look, id: JSON.stringify(look) })), miss = list.filter(x => !drawn.current.has(x.id))
+    if (miss.length) { const out = fig.portraits(miss); miss.forEach(x => drawn.current.set(x.id, out[x.key])) }
+    setPics(Object.fromEntries(list.map(x => [x.key, drawn.current.get(x.id)!])))
+  }, [fig, faces])
+
+  if (d && !mine && !who.name) return <><Top /><main className="gate"><div className="panel"><h1>ไม่พบโปรไฟล์นี้</h1><p className="hint">คนนี้อาจออกจากบอร์ดไปแล้ว หรือคุณไม่ได้อยู่บอร์ดเดียวกัน</p><a className="btn subtle" href="#/">ไปโปรไฟล์ของฉัน</a></div></main></>
   return <>
-    <header className="topnav"><div className="logo"><span className="logo-mark" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.5 14.5 8 8 14.5 1.5 8z" stroke="#fff" strokeWidth="2" strokeLinejoin="round" /><path d="M8 5.5v5M5.5 8h5" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></svg></span>BMS Task Board</div>
-      <span className="nav-sp" /><button type="button" className="btn link" onClick={() => sb.auth.signOut({ scope: 'local' })}>ออกจากระบบ</button></header>
+    <Top>{mine ? <button type="button" className="btn link" onClick={() => sb.auth.signOut({ scope: 'local' })}>ออกจากระบบ</button> : <a className="btn link" href="#/">โปรไฟล์ของฉัน</a>}</Top>
     <main className="home staff">
-      <BusyHero count={d ? hand.length : null} name={d?.name || (session.user.email ?? '')} position={typeof saved.position === 'string' ? saved.position : ''} look={readLook(saved.look)}
-        onSave={async v => { const { error } = await sb.auth.updateUser({ data: v }); if (error) throw error }} />
+      <BusyHero count={d ? who.hand : null} name={who.name || (d && mine ? session.user.email ?? '' : '')} position={who.position} look={who.look} named={boards.length > 0} onReady={setFig} onShare={mine && boards.length ? () => setOpen('share') : undefined}
+        onSave={mine ? async v => { const { error } = await sb.rpc('kb_save_profile', { p_name: v.name, p_position: v.position, p_look: v.look }); if (error) throw error; await load() } : undefined} />
       {err && <p className="err" role="alert">{err}</p>}
       {!d && !err && <p className="loading">กำลังโหลด</p>}
       {d && <>
-        <dl className="sum">{([['กำลังทำ', doing.length, 'blue'], ['ต้องทำ', todo.length, 'grey'], ['รอตรวจ', check, 'purple'], ['เสร็จแล้ว', d.done, 'green']] as const).map(([n, v, c]) => <div key={n}><dt><i className={`dot-${c}`} />{n}</dt><dd>{v.toLocaleString('th-TH')} <small>งาน</small></dd></div>)}</dl>
+        <Sum doing={of('doing').length} todo={of('todo').length} checking={of('review').length + of('qa').length} done={d.done} />
         <div className="two">
           <section className="box2"><h2>งานในมือ</h2>
-            {hand.length ? <ul className="hand">{hand.map(t => { const b = boards.find(x => x.id === t.board_id); return b && <li key={t.id}><a href={`#/b/${b.slug}/${t.num}`}><span className="ht">{firstLine(t.title)}</span><span className="hm"><span className="key">{keyOf(b, t as Card)}</span>{boards.length > 1 && <span>{b.name}</span>}</span><Lozenge board={b} s={t.status} /></a></li> })}</ul>
+            {hand.length ? <ul className="hand">{hand.map(t => { const b = seats.find(s => s.board_id === t.board_id)?.kb_boards; return b && <li key={t.id}><a href={`#/b/${b.slug}/${t.num}`}><span className="ht">{firstLine(t.title)}</span><span className="hm"><span className="key">{keyOf(b, t as Card)}</span>{boards.length > 1 && <span>{b.name}</span>}</span><Lozenge board={b} s={t.status} /></a></li> })}</ul>
               : <p className="none">ไม่มีงานค้าง งานในช่องต้องทำและกำลังทำจะขึ้นที่นี่</p>}</section>
-          <section className="box2"><h2>บอร์ดของฉัน</h2>
+          <section className="box2"><h2>{mine ? 'บอร์ดของฉัน' : 'บอร์ดที่อยู่ด้วยกัน'}</h2>
             {boards.length ? <ul className="hand">{boards.map(b => <li key={b.id}><a href={`#/b/${b.slug}`}><span className="ht">{b.name}</span><span className="hm">{b.role === 'owner' ? 'เจ้าของบอร์ด' : 'แก้ไขได้'}</span></a></li>)}</ul>
               : <p className="none">บอร์ดจะขึ้นที่นี่เมื่อเจ้าของบอร์ดส่งลิงก์เชิญมาให้ และคุณกดเข้าร่วม</p>}
-            {boards.some(b => b.role === 'owner') && <button type="button" className="btn subtle" onClick={() => setAdding(true)}>สร้างบอร์ด</button>}</section>
-        </div></>}
-      {adding && <BoardForm onClose={() => setAdding(false)} onSave={async v => {
+            {mine && boards.some(b => b.role === 'owner') && <button type="button" className="btn subtle" onClick={() => setOpen('board')}>สร้างบอร์ด</button>}</section>
+        </div>
+        {team.length > 0 && <section className="box2"><h2>ทีม</h2><ul className="team">{team.map(p => <li key={p.id}><a href={`#/p/${p.id}`}><span className="face" data-level={Math.min(3, p.hand)}>{pics[p.id] ? <img src={pics[p.id]} alt="" width={72} height={72} /> : p.name[0]}</span><span className="tm"><b>{p.name}</b>{p.position && <span>{p.position}</span>}<span>{p.hand ? `${p.hand} งานในมือ` : 'ไม่มีงานค้าง'}</span></span></a></li>)}</ul></section>}
+      </>}
+      {open === 'share' && <ShareProfile onClose={() => setOpen(null)} />}
+      {open === 'board' && <BoardForm onClose={() => setOpen(null)} onSave={async v => {
         const { data, error } = await sb.rpc('kb_create_board', { p_name: v.name, p_description: v.description, p_groups: v.groups })
         if (error) throw error
         if (v.qa_name) { const r = await sb.from('kb_boards').update({ qa_name: v.qa_name }).eq('slug', data); if (r.error) throw r.error }

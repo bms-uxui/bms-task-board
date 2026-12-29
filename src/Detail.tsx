@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
-import { LZ, byPos, errText, firstLine, fmtTime, imgUrl, isAncestor, keyOf, statuses, uploadProof, type Activity, type Board, type Card, type Comment, type Patch, type Status } from './lib'
+import { LZ, byPos, errText, firstLine, fmtTime, imgUrl, isAncestor, keyOf, statuses, uploadProof, type Activity, type Board, type Card, type Comment, type Member, type Patch, type Status } from './lib'
 import { Avatar, CloseIcon, Diff, Lozenge, Overlay, TypeIcon, Verb } from './bits'
 
-export type Draft = Pick<Card, 'title' | 'note' | 'group_id' | 'area' | 'status' | 'parent_id'>
+export type Draft = Pick<Card, 'title' | 'note' | 'group_id' | 'area' | 'status' | 'parent_id' | 'assignee'>
 type Tab = 'all' | 'comments' | 'history'
 type Slot = 'before_img' | 'after_img'
 const SLOTS: [Slot, string][] = [['before_img', 'ภาพก่อนแก้'], ['after_img', 'ภาพหลังแก้']]
@@ -15,7 +15,7 @@ function useField(value: string, commit: (v: string) => void) {
 }
 
 export function Detail(p: {
-  board: Board; cards: Card[]; card: Card | null; preset: Draft; areas: string[]; canEdit: boolean; uid: string | null; me: string; startTab: Tab
+  board: Board; people: Member[]; cards: Card[]; card: Card | null; preset: Draft; areas: string[]; canEdit: boolean; uid: string | null; me: string; startTab: Tab
   comments: Comment[]; activity: Activity[]
   onClose: () => void; onOpen: (id: string) => void; onSave: (patch: Patch) => Promise<void>; onCreate: (d: Draft) => Promise<void>; onDelete: () => Promise<void>
   onNewChild: () => void; onCompare: () => void; onZoom: (src: string) => void
@@ -23,7 +23,7 @@ export function Detail(p: {
 }) {
   const { board, cards, card, canEdit } = p
   const [draft, setDraft] = useState<Draft>(p.preset); const [err, setErr] = useState(''); const [busy, setBusy] = useState(''); const [arm, setArm] = useState(false)
-  const cur = card ?? draft
+  const cur = card ?? draft, owner = p.people.find(m => m.role === 'owner')?.user_id ?? ''
   const run = async (what: string, f: () => Promise<unknown>) => { setBusy(what); setErr(''); try { await f() } catch (e) { setErr(errText(e)) } finally { setBusy('') } }
   const set = (patch: Patch) => { if (card) run('', () => p.onSave(patch)); else setDraft(d => ({ ...d, ...patch } as Draft)) }
   const title = useField(cur.title, v => { if (v || !card) set({ title: v }) }), note = useField(cur.note, v => set({ note: v })), area = useField(cur.area, v => set({ area: v }))
@@ -62,6 +62,7 @@ export function Detail(p: {
       <aside className="m-side">
         <select className={`status-sel lz-${LZ[cur.status]}`} aria-label="สถานะ" disabled={!canEdit} value={cur.status} onChange={e => set({ status: e.target.value as Status })}>{cols.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         <div className="details"><h3>ข้อมูลงาน</h3>
+          {p.people.length > 0 && <label className="drow"><span>ผู้รับผิดชอบ</span><select value={cur.assignee ?? owner} onChange={e => set({ assignee: e.target.value === owner ? null : e.target.value })}>{p.people.map(m => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}</select></label>}
           {board.groups.length > 0 && <label className="drow"><span>ฝั่ง</span><select disabled={!canEdit} value={cur.group_id ?? ''} onChange={e => set({ group_id: e.target.value || null })}>{!cur.group_id && <option value="">ไม่ระบุ</option>}{board.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
           <label className="drow"><span>ส่วน</span><input list="areaList" maxLength={80} placeholder="ไม่มี" disabled={!canEdit} {...area} /></label><datalist id="areaList">{p.areas.map(a => <option key={a} value={a} />)}</datalist>
           <label className="drow"><span>งานแม่</span><select disabled={!canEdit} value={cur.parent_id ?? ''} onChange={e => set({ parent_id: e.target.value || null })}><option value="">ไม่มี (งานหลัก)</option>{parents.map(x => <option key={x.id} value={x.id}>{keyOf(board, x)} {firstLine(x.title).slice(0, 60)}</option>)}</select></label>

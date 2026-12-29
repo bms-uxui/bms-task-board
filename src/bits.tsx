@@ -31,6 +31,7 @@ export function Verb({ a, board, cards }: { a: Activity; board: Board; cards: Ca
   const g = (v: string | null) => board.groups.find(x => x.id === v)?.name ?? 'ไม่ระบุ'
   if (f === 'group_id') return <>เปลี่ยนฝั่ง {g(a.from_val)} → {g(a.to_val)}</>
   if (f === 'area') return <>เปลี่ยนส่วน {a.from_val ?? 'ไม่มี'} → {a.to_val ?? 'ไม่มี'}</>
+  if (f === 'assignee') return <>เปลี่ยนผู้รับผิดชอบ {a.from_val ?? 'เจ้าของบอร์ด'} → {a.to_val ?? 'เจ้าของบอร์ด'}</>
   return <>แก้{name}</>
 }
 export const Diff = ({ a }: { a: Activity }) => a.kind === 'edit' && (a.field === 'title' || a.field === 'note')

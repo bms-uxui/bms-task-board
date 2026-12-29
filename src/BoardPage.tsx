@@ -9,7 +9,7 @@ import { Members } from './Members'
 import { BoardForm } from './Account'
 import { ImportCards } from './ImportCards'
 
-type Ctx = { board: Board; kids: Map<string, Card[]>; notes: Map<string, number>; unread: Set<string>; folded: Set<string>; canEdit: boolean; over: string | null; open: (id: string, tab?: 'comments') => void; fold: (id: string) => void; compare: (id: string) => void; zoom: (src: string) => void }
+type Ctx = { names: Map<string, string>; board: Board; kids: Map<string, Card[]>; notes: Map<string, number>; unread: Set<string>; folded: Set<string>; canEdit: boolean; over: string | null; open: (id: string, tab?: 'comments') => void; fold: (id: string) => void; compare: (id: string) => void; zoom: (src: string) => void }
 
 function Kid({ k, x }: { k: Card; x: Ctx }) {
   const d = useDraggable({ id: k.id, disabled: !x.canEdit })
@@ -30,6 +30,7 @@ function CardView({ c, x }: { c: Card; x: Ctx }) {
     {kids.length > 0 && <div className="c-kids"><div className="kids-h"><span>งานย่อย เสร็จ {done}/{kids.length}</span><button type="button" onClick={stop(() => x.fold(c.id))}>{open ? 'ซ่อน' : 'แสดง'}</button></div>
       <div className="kbar"><i style={{ width: `${(done / kids.length) * 100}%` }} /></div>{open && kids.map(k => <Kid key={k.id} k={k} x={x} />)}</div>}
     <div className="c-foot"><TypeIcon board={x.board} card={c} /><span className="key">{keyOf(x.board, c)}</span>{x.unread.has(c.id) && <span className="unread" title="มีการเปลี่ยนแปลงใหม่" />}<span className="c-sp" />
+      {c.assignee && x.names.has(c.assignee) && <span className="who-is" title={`ผู้รับผิดชอบ ${x.names.get(c.assignee)}`}><Avatar name={x.names.get(c.assignee)!} /></span>}
       {both && <button type="button" className="meta-ico proof" title="มีหลักฐานก่อน/หลัง แตะเพื่อเทียบ" aria-label="เทียบก่อน/หลัง" onClick={stop(() => x.compare(c.id))}><PairIcon /></button>}
       {n > 0 && <button type="button" className="meta-ico" aria-label={`ความคิดเห็น ${n} รายการ`} onClick={stop(() => x.open(c.id, 'comments'))}><CommentIcon />{n}</button>}</div>
   </article>
@@ -43,7 +44,7 @@ function Column({ s, n, over, children }: { s: { id: Status; name: string }; n: 
 export function BoardPage({ slug, uid, open }: { slug: string; uid: string | null; open: number | null }) {
   const [board, setBoard] = useState<Board | null | undefined>(undefined); const [cards, setCards] = useState<Card[]>([])
   const [comments, setComments] = useState<Comment[]>([]); const [activity, setActivity] = useState<Activity[]>([])
-  const [me, setMe] = useState<Pick<Member, 'role' | 'display_name'> | null>(null)
+  const [people, setPeople] = useState<Member[]>([]), me = people.find(m => m.user_id === uid) ?? null // ดูผ่านลิงก์: ว่างเสมอ
   const [group, setGroup] = useState<string | null>(null); const [area, setArea] = useState(''); const [q, setQ] = useState('')
   const [view, setView] = useState<{ id: string | null; tab: 'all' | 'comments'; preset: Partial<Draft> } | null>(null)
   const [cmp, setCmp] = useState<string | null>(null); const [zoom, setZoom] = useState<string | null>(null); const [panel, setPanel] = useState<'members' | 'settings' | 'updates' | 'import' | null>(null)
@@ -70,7 +71,8 @@ export function BoardPage({ slug, uid, open }: { slug: string; uid: string | nul
   }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { document.title = board ? board.name : 'BMS Task Board' }, [board])
-  useEffect(() => { if (boardId && uid) sb.from('kb_members').select('role,display_name').eq('board_id', boardId).eq('user_id', uid).maybeSingle().then(({ data }) => setMe(data)) }, [boardId, uid])
+  const loadPeople = useCallback(async () => { if (!boardId || !uid) return; const { data } = await sb.from('kb_members').select('user_id,role,display_name').eq('board_id', boardId).order('created_at'); if (data) setPeople(data as Member[]) }, [boardId, uid])
+  useEffect(() => { loadPeople() }, [loadPeople])
   // Members get live changes; link viewers refresh every 30 s while the tab is visible.
   useEffect(() => {
     if (!boardId) return
@@ -164,7 +166,7 @@ export function BoardPage({ slug, uid, open }: { slug: string; uid: string | nul
   const cols = statuses(board, cards), scope = cards.filter(c => (!group || c.group_id === group) && (!area || c.area === area)), needle = q.trim().toLowerCase()
   const match = (c: Card, n = 0): boolean => !needle || `${c.title}\n${keyOf(board, c)}\n${c.note}`.toLowerCase().includes(needle) || (n < 20 && (kids.get(c.id) ?? []).some(k => match(k, n + 1)))
   const top = scope.filter(c => !(c.parent_id && byId.has(c.parent_id)) && match(c)).sort(byPos), done = cards.filter(c => c.status === 'done').length
-  const x: Ctx = { board, kids, notes, unread, folded, canEdit, over: over?.startsWith('card:') ? over.slice(5) : null, open: openCard, compare: setCmp, zoom: setZoom, fold: id => setFolded(f => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n }) }
+  const x: Ctx = { board, names: new Map(people.map(m => [m.user_id, m.display_name])), kids, notes, unread, folded, canEdit, over: over?.startsWith('card:') ? over.slice(5) : null, open: openCard, compare: setCmp, zoom: setZoom, fold: id => setFolded(f => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n }) }
   const fresh = activity.filter(a => a.by_user !== uid && Date.parse(a.at) > seen.at).length
   const viewed = view?.id ? byId.get(view.id) ?? null : null, compared = cmp ? byId.get(cmp) : null
   return <>
@@ -188,8 +190,8 @@ export function BoardPage({ slug, uid, open }: { slug: string; uid: string | nul
       </DndContext>
     </main>
     {msg && <p className="toast" role="alert">{msg}</p>}
-    {view && (!view.id || viewed) && <Detail key={view.id ?? `new-${view.preset.parent_id ?? ''}`} board={board} cards={cards} card={viewed} areas={areas} canEdit={canEdit} uid={uid} me={me?.display_name ?? ''} startTab={view.tab} comments={comments} activity={activity}
-      preset={{ title: '', note: '', group_id: group ?? board.groups[0]?.id ?? null, area, status: 'todo', parent_id: null, ...view.preset }} onClose={closeCard} onOpen={openCard} onSave={p => save(viewed!.id, placed(viewed!, p))} onCreate={create} onDelete={() => remove(viewed!)}
+    {view && (!view.id || viewed) && <Detail key={view.id ?? `new-${view.preset.parent_id ?? ''}`} board={board} people={people} cards={cards} card={viewed} areas={areas} canEdit={canEdit} uid={uid} me={me?.display_name ?? ''} startTab={view.tab} comments={comments} activity={activity}
+      preset={{ title: '', note: '', group_id: group ?? board.groups[0]?.id ?? null, area, status: 'todo', parent_id: null, assignee: null, ...view.preset }} onClose={closeCard} onOpen={openCard} onSave={p => save(viewed!.id, placed(viewed!, p))} onCreate={create} onDelete={() => remove(viewed!)}
       onNewChild={() => setView({ id: null, tab: 'all', preset: { parent_id: viewed!.id, group_id: viewed!.group_id, area: viewed!.area, status: viewed!.status === 'done' ? 'todo' : viewed!.status } })} onCompare={() => setCmp(viewed!.id)} onZoom={setZoom}
       onComment={async body => { const { data, error } = await sb.from('kb_comments').insert({ board_id: board.id, card_id: viewed!.id, body }).select().single(); if (error) throw error; setComments(l => (l.some(c => c.id === data.id) ? l : [data as Comment, ...l])) }}
       onEditComment={async (id, body) => { const { data, error } = await sb.from('kb_comments').update({ body }).eq('id', id).select().single(); if (error) throw error; setComments(l => l.map(c => (c.id === id ? (data as Comment) : c))) }}
@@ -198,7 +200,7 @@ export function BoardPage({ slug, uid, open }: { slug: string; uid: string | nul
     {zoom && <Overlay className="lightbox" label="ภาพหลักฐาน" onClose={() => setZoom(null)}><img src={zoom} alt="ภาพหลักฐาน" onClick={() => setZoom(null)} /></Overlay>}
     {panel === 'updates' && <aside className="drawer" aria-label="การเปลี่ยนแปลงล่าสุด" onKeyDown={e => { if (e.key === 'Escape') setPanel(null) }}><div className="dr-head"><h2>การเปลี่ยนแปลงล่าสุด</h2><button type="button" className="btn link" onClick={() => { const now = Date.now(); setPrev(now); setSeen(v => ({ ...v, at: now, base: now })) }}>อ่านทั้งหมดแล้ว</button><button type="button" className="icon-btn" aria-label="ปิด" autoFocus onClick={() => setPanel(null)}><CloseIcon /></button></div>
       <div className="dr-list">{!activity.length && <p className="dr-empty">ยังไม่มีการเปลี่ยนแปลง เมื่อมีคนย้ายการ์ด แก้ไข หรือแสดงความคิดเห็น จะขึ้นที่นี่</p>}{[...activity].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 100).map(a => { const c = byId.get(a.card_id); return <button type="button" key={a.id} disabled={!c} className={a.by_user !== uid && Date.parse(a.at) > prev ? 'up new' : 'up'} onClick={() => openCard(a.card_id)}><Avatar name={a.by_name} lg /><span className="ub"><span><span className="who">{a.by_name || 'ไม่ทราบชื่อ'}</span> <Verb a={a} board={board} cards={cards} /></span><span className="ucard">{c && <span className="key">{keyOf(board, c)}</span>}{a.title}</span><span className="when">{fmtTime(a.at)}</span></span></button> })}</div></aside>}
-    {panel === 'members' && uid && <Members board={board} uid={uid} onClose={() => setPanel(null)} />}
+    {panel === 'members' && uid && <Members board={board} uid={uid} onClose={() => { setPanel(null); loadPeople() }} />}
     {panel === 'import' && <ImportCards board={board} cards={cards} onClose={() => setPanel(null)} onDone={load} />}
     {panel === 'settings' && <BoardForm board={board} onImport={() => setPanel('import')} onClose={() => setPanel(null)} onSave={async v => { const { error } = await sb.from('kb_boards').update(v).eq('id', board.id); if (error) throw error; setBoard({ ...board, ...v }); setPanel(null) }} />}
   </>

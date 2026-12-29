@@ -9,6 +9,8 @@ export const LZ: Record<Status, string> = { todo: 'grey', doing: 'blue', review:
 export type Group = { id: string; name: string }
 export type Board = { id: string; slug: string; name: string; description: string; groups: Group[]; qa_name: string | null; key_prefix: string }
 export type Card = {
+  /** null = ยังไม่ได้เลือก งานเป็นของเจ้าของบอร์ด (คนที่ดูผ่านลิงก์ได้ null เสมอ) */
+  assignee: string | null
   id: string; board_id: string; num: number; parent_id: string | null; title: string; group_id: string | null; area: string; status: Status
   position: number; note: string; from_label: string; before_img: string | null; after_img: string | null; updated_at: string
 }
@@ -18,7 +20,7 @@ export type Activity = {
   id: string; card_id: string; kind: 'create' | 'status' | 'nest' | 'edit' | 'comment' | 'delete'; field: string | null
   from_val: string | null; to_val: string | null; title: string; by_user: string | null; by_name: string; at: string
 }
-export type Patch = Partial<Pick<Card, 'title' | 'note' | 'group_id' | 'area' | 'status' | 'parent_id' | 'position' | 'before_img' | 'after_img'>>
+export type Patch = Partial<Pick<Card, 'title' | 'note' | 'group_id' | 'area' | 'status' | 'parent_id' | 'position' | 'assignee' | 'before_img' | 'after_img'>>
 
 export const statuses = (b: Board, cards: Card[] = []): { id: Status; name: string }[] => [
   { id: 'todo', name: 'ต้องทำ' }, { id: 'doing', name: 'กำลังทำ' }, { id: 'review', name: 'รอรีวิว' },
@@ -79,6 +81,7 @@ export function errText(e: unknown) {
   if (/Password should be/i.test(m)) return 'รหัสผ่านสั้นหรือเดาง่ายเกินไป'
   if (/invite_invalid/.test(m)) return 'ลิงก์เชิญนี้ใช้ไปแล้วหรือหมดอายุ ขอลิงก์ใหม่จากเจ้าของบอร์ด'
   if (/parent_cycle/.test(m)) return 'ย้ายไม่ได้ เพราะจะกลายเป็นงานย่อยของตัวเอง'
+  if (/assignee_not_member/.test(m)) return 'คนนี้ไม่ได้อยู่ในบอร์ดแล้ว เลือกผู้รับผิดชอบคนอื่น'
   if (/rate limit/i.test(m)) return 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่'
   if (/fetch|network/i.test(m)) return 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'
   return m || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'

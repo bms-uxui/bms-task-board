@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js'
 import { sb } from './lib'
 import { Invite, Login } from './Account'
 import { Home } from './Home'
+import { SharedProfile } from './ShareProfile'
 import { BoardPage } from './BoardPage'
 import { Demo } from './figure/Demo'
 import './board.css'
@@ -26,8 +27,10 @@ function App() {
   const uid = session?.user.id ?? null
   if (page === 'b' && arg) return <BoardPage key={[arg, uid, num].join()} slug={arg} uid={uid} open={Number(num) || null} />
   if (page === 'invite' && arg) return <Invite token={arg} session={session} />
+  if (page === 's' && arg) return <SharedProfile key={arg} token={arg} />
   if (import.meta.env.DEV && page === 'figure') return <Demo />
   if (page === 'login') return <Login back={arg} session={session} />
-  return session ? <Home session={session} /> : <Login session={session} />
+  const who = (page === 'p' && arg) || uid
+  return session && who ? <Home key={who} session={session} id={who} /> : <Login session={session} />
 }
 createRoot(document.getElementById('root')!).render(<App />)

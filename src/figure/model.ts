@@ -96,8 +96,12 @@ export function build(first: Look) {
 
   // แต่งตัว: สร้างเฉพาะส่วนที่เปลี่ยนตามหน้าตาใหม่ โต๊ะกับของบนโต๊ะไม่แตะ
   const kit: Kit = { M, add, box, group }, live = {} as ReturnType<typeof dressHead>
+  /** สีผิว ผม และส่วนที่ตามมา ใช้ร่วมกันทั้งตัวใหญ่และรูปตัวอย่าง */
+  const tint = (k: Look) => {
+    M.hair.color.set(k.color); M.skin.color.set(k.skin); M.fade.color.set(k.color).lerp(M.skin.color, 0.3); M.limb.color.set(k.skin).multiply(LIMB); M.lid.color.set(k.skin).multiply(LID); M.nose.color.set(k.skin); if (M.nose.color.getHSL(HSL).l > 0.3) M.nose.color.multiply(NOSE); else M.nose.color.lerp(WARM, 0.32); M.mouth.color.copy(k.sex === 'f' ? RED : M.nose.color)
+  }
   const dress = (k: Look) => {
-    M.hair.color.set(k.color); M.skin.color.set(k.skin); M.fade.color.set(k.color).lerp(M.skin.color, 0.3); M.limb.color.set(k.skin).multiply(LIMB); M.lid.color.set(k.skin).multiply(LID); M.nose.color.set(k.skin); if (M.nose.color.getHSL(HSL).l > 0.3) M.nose.color.multiply(NOSE); else M.nose.color.lerp(WARM, 0.32); M.mouth.color.copy(k.sex === 'f' ? RED : M.nose.color); dressBody(kit, { trunk, legs, arms: [right, left] }, k); Object.assign(live, dressHead(kit, head, k))
+    tint(k); dressBody(kit, { trunk, legs, arms: [right, left] }, k); Object.assign(live, dressHead(kit, head, k))
     const s = (k.sex === 'f' ? 0.9 : 1) * (1 + 0.05 * k.body); right.hand.scale.setScalar(1.08 * s); left.hand.scale.setScalar(0.98 * (k.sex === 'f' ? 0.94 : 1))
   }
   dress(first)
@@ -151,7 +155,7 @@ export function build(first: Look) {
   add(plant, loftUp([oct(0, 0.2, 0.2, 0, 0, 0.3), oct(0.44, 0.27, 0.27, 0, 0, 0.3)]), mat('#ffffff'))
   for (let i = 0; i < 9; i++) { const lf = group(leaves); lf.rotation.set(0, i * 2.4, 0); const g = loft([oct(0, 0.04, 0.06), oct(0.45, 0.06, 0.17), oct(0.8, 0.035, 0.06)], 0.9); const m = add(lf, g, lm[i % 2]); m.rotation.z = 0.75 + (i % 3) * 0.28; m.scale.setScalar(0.85 + (i % 4) * 0.12) }
 
-  return { root, chair, back, body, trunk, head, live, dress, kit, right, left, mouse, lap, lid, screen, notes, mug, mug2, plant, leaves, mats, mat }
+  return { root, chair, back, body, trunk, head, live, dress, tint, kit, right, left, mouse, lap, lid, screen, notes, mug, mug2, plant, leaves, mats, mat }
 }
 function loftUp(r: P3[][]) { const g = loft(r); g.rotateZ(Math.PI / 2); return g }
 export type Model = ReturnType<typeof build>
